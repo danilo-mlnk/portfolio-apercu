@@ -1,0 +1,124 @@
+var e=[[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[-1,0,0],[0,1,0]],[[1,0,0],[0,0,-1],[0,1,0]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[1,0,0],[0,0,-1]],[[0,-1,0],[1,0,0],[0,0,1]]],t=[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]],n=(e,t=0,n=1)=>Math.min(n,Math.max(t,e)),r=e=>e*e*(3-2*e),i=1024,a=9,o=(()=>{let e=Math.hypot(-.42,.86,.36);return[-.42/e,.86/e,.36/e]})(),s=[1,1,1],c=[0,0,0],l=[0,0,0,1],u=[1,0,0,0,1,0,0,0,1];function d(e,t,n,r,i){let a=r[0],o=r[1],s=r[2],c=r[3],l=1-2*(o*o+s*s),u=2*(a*o-c*s),d=2*(a*s+c*o),f=2*(a*o+c*s),ee=1-2*(a*a+s*s),p=2*(o*s-c*a),m=2*(a*s-c*o),h=2*(o*s+c*a),g=1-2*(a*a+o*o);e[0]=l*i[0],e[1]=f*i[0],e[2]=m*i[0],e[3]=0,e[4]=u*i[1],e[5]=ee*i[1],e[6]=h*i[1],e[7]=0,e[8]=d*i[2],e[9]=p*i[2],e[10]=g*i[2],e[11]=0,e[12]=n[0],e[13]=n[1],e[14]=n[2],e[15]=1,t[0]=l,t[1]=f,t[2]=m,t[3]=u,t[4]=ee,t[5]=h,t[6]=d,t[7]=p,t[8]=g}function f(e,t){let n=t[0]-e[0],r=t[1]-e[1],i=t[2]-e[2],a=Math.hypot(n,r,i);n/=a,r/=a,i/=a;let o=Math.hypot(i,n)||1,s=-i/o,c=n/o;return{s:[s,0,c],u:[-c*r,c*n-s*i,s*r],f:[n,r,i]}}function ee(e,t){let n=-e[0],r=-e[1],i=-e[2],a=e[3],o=r*t[2]-i*t[1],s=i*t[0]-n*t[2],c=n*t[1]-r*t[0];return[t[0]+2*(a*o+r*c-i*s),t[1]+2*(a*s+i*o-n*c),t[2]+2*(a*c+n*s-r*o)]}function p(p,m,h,g){let te=p.canvas.getContext(`webgl`,{alpha:!0,premultipliedAlpha:!0,antialias:!1,depth:!0,stencil:!1});if(!te)return null;let _=te,ne=(e,t)=>{let n=_.createProgram();for(let[r,i]of[[_.VERTEX_SHADER,e],[_.FRAGMENT_SHADER,t]]){let e=_.createShader(r);if(_.shaderSource(e,i),_.compileShader(e),!_.getShaderParameter(e,_.COMPILE_STATUS))throw Error(_.getShaderInfoLog(e)||`shader`);_.attachShader(n,e)}if([`aPos`,`aNormale`,`aUv`,`aExtra`].forEach((e,t)=>_.bindAttribLocation(n,t,e)),_.linkProgram(n),!_.getProgramParameter(n,_.LINK_STATUS))throw Error(_.getProgramInfoLog(n)||`liaison`);return n},v,y;try{v=ne(`
+attribute vec3 aPos;
+attribute vec3 aNormale;
+attribute vec2 aUv;
+attribute vec2 aExtra;   // x : ombre des plis (1 = pleine lumière), y : rang de la cellule d'image
+uniform mat4 uVue;
+uniform mat4 uLumiere;
+uniform mat4 uModele;
+uniform mat3 uTourne;
+uniform vec3 uCentre;
+uniform vec3 uDemi;
+uniform vec4 uCellules[6];
+uniform float uPlanches[6];
+uniform vec3 uTaille;
+varying vec3 vN;
+varying float vPlanche;
+varying vec4 vUv;     // image (xy), distance à l'œil, ombre des plis
+varying vec4 vFace;   // place dans la face (xy), dimensions de la face en mètres
+varying vec3 vOmbre;
+varying vec3 vMonde;
+void main(){
+  vec4 monde = uModele * vec4(aPos * uDemi + uCentre, 1.);
+  vMonde = monde.xyz;
+  vN = uTourne * aNormale;
+  vec4 c = uCellules[int(aExtra.y + 0.5)];
+  vPlanche = uPlanches[int(aExtra.y + 0.5)];
+  vec2 dim = abs(aNormale.x) > 0.5 ? uTaille.zy : (abs(aNormale.y) > 0.5 ? uTaille.xz : uTaille.xy);
+  vFace = vec4(aUv, dim);
+  vec4 l = uLumiere * monde;
+  vOmbre = l.xyz * 0.5 + 0.5;
+  vec4 q = uVue * monde;
+  vUv = vec4(c.xy + aUv * c.zw, q.w, aExtra.x);
+  gl_Position = q;
+}`,`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uAtlas0;
+uniform sampler2D uAtlas1;
+uniform sampler2D uAtlas2;
+uniform sampler2D uCarte;
+uniform float uPeau;     // 1 quand l'image d'habillage est chargée
+uniform float uGenre;    // 0 boîte, 1 vêtement, 2 décor, 3 dalle
+uniform float uSol;      // 1 quand le parquet est chargé (il prend alors la place de la première planche)
+uniform vec3 uTeinte;
+uniform vec3 uOeil;
+uniform float uEclat;
+uniform float uRetrait;
+uniform vec2 uBrume;
+uniform float uPasCarte;
+varying vec3 vN;
+varying vec4 vUv;
+varying vec4 vFace;
+varying vec3 vOmbre;
+varying vec3 vMonde;
+varying float vPlanche;
+float profondeur(vec2 uv){ return dot(texture2D(uCarte, uv), vec4(1., 1. / 255., 1. / 65025., 1. / 16581375.)); }
+void main(){
+  vec3 n = normalize(vN);
+  float tissu = step(0.5, uGenre) * step(uGenre, 1.5);
+  // un tissu se voit des deux côtés : vu de l'intérieur, on retourne sa normale et on l'assombrit
+  float envers = step(dot(n, uOeil - vMonde), 0.) * tissu;
+  n *= 1. - 2. * envers;
+  // lumière d'atelier : une source haute venue de l'avant gauche, un rappel froid venu de la droite
+  vec3 L = normalize(vec3(-0.42, 0.86, 0.36));
+  float ndl = dot(n, L);
+  // le tissu laisse passer un peu de lumière : il s'éclaire plus doucement qu'un carton
+  float cle = mix(max(ndl, 0.), max((ndl + 0.4) / 1.4, 0.), tissu);
+  float rappel = max(dot(n, normalize(vec3(0.75, 0.15, 0.55))), 0.);
+
+  // ombre portée : neuf lectures de la carte de profondeur, pour un bord doux
+  float o = 1.;
+  if (vOmbre.x > 0.002 && vOmbre.x < 0.998 && vOmbre.y > 0.002 && vOmbre.y < 0.998 && vOmbre.z < 1.) {
+    float biais = 0.0011 + 0.0032 * (1. - clamp(ndl, 0., 1.));
+    float s = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
+      s += step(vOmbre.z - biais, profondeur(vOmbre.xy + vec2(float(i), float(j)) * uPasCarte * 1.4));
+    o = s / 9.;
+  }
+
+  // la face est lue sur sa planche : les trois sont lues, une seule est gardée (pas de lecture sous condition)
+  vec3 i0 = texture2D(uAtlas0, vUv.xy).rgb;
+  vec3 i1 = texture2D(uAtlas1, vUv.xy).rgb;
+  vec3 i2 = texture2D(uAtlas2, vUv.xy).rgb;
+  vec3 image = pow(mix(mix(i0, i1, step(0.5, vPlanche)), i2, step(1.5, vPlanche)), vec3(2.2));
+  vec3 base = uTeinte;
+  if (uGenre < 0.5) base = mix(vec3(0.60, 0.58, 0.53), image, uPeau);
+  else if (uGenre < 1.5) base = mix(vec3(0.55), image, uPeau) * (0.45 + 0.55 * vUv.w) * (1. - 0.45 * envers);
+  // la dalle : le parquet sur le dessus, un chant sombre sur les côtés
+  else if (uGenre > 2.5) base = mix(uTeinte, mix(vec3(0.30, 0.215, 0.14), image, uSol), step(0.5, n.y));
+
+  vec3 col = base * (0.13 + 0.70 * cle * o + vec3(0.13, 0.16, 0.23) * rappel * (0.55 + 0.45 * o));
+
+  // arêtes : un filet sombre autour de chaque face de boîte, pour lire les pièces une à une
+  if (uGenre < 0.5 || uGenre > 2.5) {
+    vec2 m = min(vFace.xy, 1. - vFace.xy) * vFace.zw;
+    col *= 0.55 + 0.45 * smoothstep(0.0, 0.004, min(m.x, m.y));
+  }
+
+  col = pow(clamp(col, 0., 1.), vec3(0.4545));
+  col *= 1. + 0.30 * uEclat;
+  col *= 1. - 0.66 * uRetrait;
+  float brume = smoothstep(uBrume.x, uBrume.y, vUv.z);
+  col = mix(col, vec3(0.039, 0.043, 0.051), brume * 0.6);
+  gl_FragColor = vec4(col, 1.);
+}`),y=ne(`
+attribute vec3 aPos;
+uniform mat4 uLumiere;
+uniform mat4 uModele;
+uniform vec3 uCentre;
+uniform vec3 uDemi;
+void main(){ gl_Position = uLumiere * uModele * vec4(aPos * uDemi + uCentre, 1.); }`,`
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+void main(){
+  vec4 e = fract(gl_FragCoord.z * vec4(1., 255., 65025., 16581375.));
+  e -= e.yzww * vec4(1. / 255., 1. / 255., 1. / 255., 0.);
+  gl_FragColor = e;
+}`)}catch(e){return console.warn(`[entrepot] WebGL indisponible, la liste des pièces reste affichée sans la scène.`,e),null}let b=(e,t)=>_.getUniformLocation(e,t),x={vue:b(v,`uVue`),lumiere:b(v,`uLumiere`),modele:b(v,`uModele`),tourne:b(v,`uTourne`),centre:b(v,`uCentre`),demi:b(v,`uDemi`),cellules:b(v,`uCellules`),planches:b(v,`uPlanches`),taille:b(v,`uTaille`),carte:b(v,`uCarte`),peau:b(v,`uPeau`),genre:b(v,`uGenre`),teinte:b(v,`uTeinte`),oeil:b(v,`uOeil`),eclat:b(v,`uEclat`),retrait:b(v,`uRetrait`),brume:b(v,`uBrume`),pasCarte:b(v,`uPasCarte`),sol:b(v,`uSol`)},re={lumiere:b(y,`uLumiere`),modele:b(y,`uModele`),centre:b(y,`uCentre`),demi:b(y,`uDemi`)};for(let e=0;e<4;e++)_.enableVertexAttribArray(e);let ie=_.createBuffer();{let n=new Float32Array(360),r=0;e.forEach(([e,i,a],o)=>{for(let[s,c]of t)n[r++]=(e[0]+i[0]*s+a[0]*c)*.5,n[r++]=(e[1]+i[1]*s+a[1]*c)*.5,n[r++]=(e[2]+i[2]*s+a[2]*c)*.5,n[r++]=e[0],n[r++]=e[1],n[r++]=e[2],n[r++]=s*.5+.5,n[r++]=.5-c*.5,n[r++]=1,n[r++]=o}),_.bindBuffer(_.ARRAY_BUFFER,ie),_.bufferData(_.ARRAY_BUFFER,n,_.STATIC_DRAW)}let ae=m.maillages.map(()=>null),oe=-2,se=e=>{if(oe!==e){if(oe=e,e<0)_.bindBuffer(_.ARRAY_BUFFER,ie),_.vertexAttribPointer(0,3,_.FLOAT,!1,40,0),_.vertexAttribPointer(1,3,_.FLOAT,!1,40,12),_.vertexAttribPointer(2,2,_.FLOAT,!1,40,24),_.vertexAttribPointer(3,2,_.FLOAT,!1,40,32);else{let t=ae[e];_.bindBuffer(_.ARRAY_BUFFER,t.sommets),_.bindBuffer(_.ELEMENT_ARRAY_BUFFER,t.indices),_.vertexAttribPointer(0,3,_.SHORT,!0,16,0),_.vertexAttribPointer(2,2,_.UNSIGNED_SHORT,!0,16,6),_.vertexAttribPointer(1,3,_.BYTE,!0,16,10),_.vertexAttribPointer(3,2,_.UNSIGNED_BYTE,!0,16,13)}}},ce=e=>{_.texParameteri(_.TEXTURE_2D,_.TEXTURE_MIN_FILTER,e),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_MAG_FILTER,e),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_WRAP_S,_.CLAMP_TO_EDGE),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_WRAP_T,_.CLAMP_TO_EDGE)},le=[0,2,3],ue=le.map(()=>{let e=_.createTexture();return _.bindTexture(_.TEXTURE_2D,e),_.texImage2D(_.TEXTURE_2D,0,_.RGBA,1,1,0,_.RGBA,_.UNSIGNED_BYTE,new Uint8Array([207,201,188,255])),ce(_.NEAREST),e}),de=_.createTexture();_.bindTexture(_.TEXTURE_2D,de),_.texImage2D(_.TEXTURE_2D,0,_.RGBA,1,1,0,_.RGBA,_.UNSIGNED_BYTE,new Uint8Array([150,122,90,255])),ce(_.NEAREST);let et=!1,tt=m.sol?.pas??2.4,nt=new Float32Array(24);nt[18]=m.dalle.t[0]/tt,nt[19]=m.dalle.t[2]/tt;let rt=_.createTexture();_.bindTexture(_.TEXTURE_2D,rt),_.texImage2D(_.TEXTURE_2D,0,_.RGBA,i,i,0,_.RGBA,_.UNSIGNED_BYTE,null),ce(_.NEAREST);let it=_.createFramebuffer();_.bindFramebuffer(_.FRAMEBUFFER,it),_.framebufferTexture2D(_.FRAMEBUFFER,_.COLOR_ATTACHMENT0,_.TEXTURE_2D,rt,0);let at=_.createRenderbuffer();_.bindRenderbuffer(_.RENDERBUFFER,at),_.renderbufferStorage(_.RENDERBUFFER,_.DEPTH_COMPONENT16,i,i),_.framebufferRenderbuffer(_.FRAMEBUFFER,_.DEPTH_ATTACHMENT,_.RENDERBUFFER,at);let ot=_.checkFramebufferStatus(_.FRAMEBUFFER)===_.FRAMEBUFFER_COMPLETE;_.bindFramebuffer(_.FRAMEBUFFER,null),_.useProgram(v),le.forEach((e,t)=>_.uniform1i(b(v,`uAtlas`+t),e)),_.uniform1i(x.carte,1),_.uniform1f(x.peau,0),_.uniform1f(x.sol,0),_.uniform1f(x.pasCarte,1/i),_.enable(_.DEPTH_TEST),_.clearColor(0,0,0,0);let S=m.boites.length,st=m.vetements.length,C=S+st,w=new Float32Array(C),T=new Float32Array(C),ct=new Float32Array(C),lt=new Float32Array(C),ut=0,dt=[...m.boites.map(e=>({c:e.pos,h:e.taille.map(e=>e/2),q:e.quat})),...m.vetements.map(e=>{let t=m.maillages[e.maillage],n=Math.cos(e.lacet),r=Math.sin(e.lacet),i=t.centre[0]*e.echelle[0],a=t.centre[1]*e.echelle[1],o=t.centre[2]*e.echelle[2];return{c:[e.pos[0]+n*i+r*o,e.pos[1]+a,e.pos[2]-r*i+n*o],h:[t.demi[0]*e.echelle[0],t.demi[1]*e.echelle[1],t.demi[2]*e.echelle[2]],q:[0,Math.sin(e.lacet/2),0,Math.cos(e.lacet/2)]}})],en=e=>{let t=new Float32Array(24),n=new Float32Array(6);return e.forEach((e,r)=>{t.set(m.cellules[e].slice(1),r*4),n[r]=m.cellules[e][0]}),{f:t,p:n}},tn=m.boites.map(e=>en(e.faces)),nn=m.vetements.map(e=>en(e.images)),rn=new Float32Array(24),an=new Float32Array(6),on=Math.min(Math.max(window.devicePixelRatio||1,1.5),2),E=1,D=1,sn=!0,O=h?999:0,cn=0,k=0,A=!1,ln=!1,un=h,j=!1,M=null,dn=!1,N=!1,er=0,P=!1,tr=0,nr=Math.max(m.duree+.6,...m.vetements.map(e=>e.arrivee+3.3)),rr=()=>!h&&N&&un&&O<=nr,F=.6,I={lacet:.34,tangage:.34},ir={sneakers:[.3,.3],coffrets:[-.15,.72],sachets:[.5,.78],portant:[-.4,.16],petits:[.3,.82],accessoires:[0,.82],cartons:[-.6,.5]},L={cible:[0,.5,0],dist:4,lacet:I.lacet,tangage:I.tangage},R={cible:[0,.5,0],rayon:1.8,lacet:I.lacet,tangage:I.tangage,zoom:1,tout:!0},z=new Float32Array(16),ar=new Float32Array(16),B=new Float32Array(16),V=new Float32Array(9),or=f([0,1,4],[0,.5,0]),H=[0,1,4];function sr(e){let t=[1e9,1e9,1e9],n=[-1e9,-1e9,-1e9],r=(e,r)=>{for(let i=0;i<3;i++)t[i]=Math.min(t[i],e[i]-r[i]),n[i]=Math.max(n[i],e[i]+r[i])};return e?e.forEach(e=>r(dt[e].c,dt[e].h)):(dt.forEach(e=>r(e.c,e.h)),m.decor.forEach(e=>r(e.c,e.t.map(e=>e/2)))),{c:[0,1,2].map(e=>(t[e]+n[e])/2),r:.5*Math.hypot(n[0]-t[0],n[1]-t[1],n[2]-t[2])}}let U=sr(null);{let e=Math.max(U.r,.5*Math.hypot(m.dalle.t[0],m.dalle.t[2]))+.1,t=U.c.map((t,n)=>t+o[n]*(e+1)),{s:n,u:r,f:i}=f(t,U.c),a=.2,s=2*e+2,c=[[n[0]/e,n[1]/e,n[2]/e,-(n[0]*t[0]+n[1]*t[1]+n[2]*t[2])/e],[r[0]/e,r[1]/e,r[2]/e,-(r[0]*t[0]+r[1]*t[1]+r[2]*t[2])/e],[2*i[0]/(s-a),2*i[1]/(s-a),2*i[2]/(s-a),-2*(i[0]*t[0]+i[1]*t[1]+i[2]*t[2])/(s-a)-(s+a)/(s-a)],[0,0,0,1]];for(let e=0;e<4;e++)for(let t=0;t<4;t++)ar[e*4+t]=c[t][e]}function cr(){let e=E/D;H=[L.cible[0]+L.dist*Math.sin(L.lacet)*Math.cos(L.tangage),L.cible[1]+L.dist*Math.sin(L.tangage),L.cible[2]+L.dist*Math.cos(L.lacet)*Math.cos(L.tangage)],or=f(H,L.cible);let{s:t,u:n,f:r}=or,i=Math.max(.08,L.dist-U.r*2.4),a=L.dist+U.r*2.8,o=1/Math.tan(F/2),s=(a+i)/(i-a),c=2*a*i/(i-a),l=[[t[0],t[1],t[2],-(t[0]*H[0]+t[1]*H[1]+t[2]*H[2])],[n[0],n[1],n[2],-(n[0]*H[0]+n[1]*H[1]+n[2]*H[2])],[-r[0],-r[1],-r[2],r[0]*H[0]+r[1]*H[1]+r[2]*H[2]]];for(let t=0;t<4;t++)z[t*4+0]=o/e*l[0][t],z[t*4+1]=o*l[1][t],z[t*4+2]=s*l[2][t]+(t===3?c:0),z[t*4+3]=-l[2][t]}function lr(e){let t=E/D,n=Math.min(F/2,Math.atan(Math.tan(F/2)*t));return e/Math.sin(n)*.9}let W=[0,0,0],G=[0,0,0,1],K=[0,0,0],q=[0,0,0,0,0,0,1],J=[0,0,0,0,0,0,1],ur=(e,t)=>{let n=e*7;t[0]=M[n]/8e3,t[1]=M[n+1]/8e3,t[2]=M[n+2]/8e3,t[3]=M[n+3]/32767,t[4]=M[n+4]/32767,t[5]=M[n+5]/32767,t[6]=M[n+6]/32767};function dr(e){let t=m.boites[e];if(K[0]=t.taille[0],K[1]=t.taille[1],K[2]=t.taille[2],!M||O>900)return O<=900&&!N?!1:(W[0]=t.pos[0],W[1]=t.pos[1],W[2]=t.pos[2],G[0]=t.quat[0],G[1]=t.quat[1],G[2]=t.quat[2],G[3]=t.quat[3],!0);let i=O*m.cadence-t.debut;if(i<-9)return!1;let o=0;if(i<0)ur(t.decalage,q),ur(t.decalage,J);else if(i<t.n-1){let e=Math.floor(i);ur(t.decalage+e,q),ur(t.decalage+e+1,J),o=i-e}else ur(t.decalage+t.n-1,q),J[0]=t.pos[0],J[1]=t.pos[1],J[2]=t.pos[2],J[3]=t.quat[0],J[4]=t.quat[1],J[5]=t.quat[2],J[6]=t.quat[3],o=n((i-(t.n-1))/9);for(let e=0;e<3;e++)W[e]=q[e]+(J[e]-q[e])*o;let s=q[3]*J[3]+q[4]*J[4]+q[5]*J[5]+q[6]*J[6]<0?-1:1,c=0;for(let e=0;e<4;e++)G[e]=q[3+e]+(s*J[3+e]-q[3+e])*o,c+=G[e]*G[e];c=Math.sqrt(c)||1;for(let e=0;e<4;e++)G[e]/=c;if(i<0){let e=r(n((i+a)/a));W[1]+=(1-e)*.36;let t=.55+.45*r(n((i+a)/4));K[0]*=t,K[1]*=t,K[2]*=t}return!0}let Y={avance:0,angle:0,taille:1};function ei(e){let t=O-m.vetements[e].arrivee;if(t<0)return!1;let i=n(t/.7);return Y.avance=(1-i)**3*.4,Y.angle=t>3.3?0:.12*Math.exp(-1.5*t)*Math.sin(6.4*t)*(1-r(n((t-2.4)/.9))),Y.taille=.6+.4*r(n(t/.16)),!0}let ti=e=>e<S?!M||O>900||O*m.cadence-m.boites[e].debut>=-9:O>=m.vetements[e-S].arrivee;function ni(e){let t=e?re:x,n=(t,n,r=!1)=>{e||_.uniform1f(x.genre,t),r?_.drawElements(_.TRIANGLES,n,_.UNSIGNED_SHORT,0):_.drawArrays(_.TRIANGLES,0,n)};oe=-2,se(-1),_.enable(_.CULL_FACE),_.uniform3fv(t.centre,c),_.uniform3fv(t.demi,s),e||(_.uniform1f(x.eclat,0),_.uniform1f(x.retrait,0),_.uniformMatrix3fv(x.tourne,!1,u),_.uniform4fv(x.cellules,rn),_.uniform1fv(x.planches,an)),d(B,V,m.dalle.c,l,m.dalle.t),_.uniformMatrix4fv(t.modele,!1,B),e||(_.uniform3f(x.teinte,.021,.0225,.028),_.uniform3fv(x.taille,m.dalle.t),_.bindTexture(_.TEXTURE_2D,de),_.uniform4fv(x.cellules,nt),_.uniform1f(x.sol,+!!et),_.uniform1f(x.retrait,.42*ut)),n(3,36),e||(_.bindTexture(_.TEXTURE_2D,ue[0]),_.uniform4fv(x.cellules,rn),_.uniform1f(x.sol,0),_.uniform1f(x.retrait,0)),e||_.uniform3f(x.teinte,.05,.053,.062);for(let e of m.decor){let r=e.c[2];if(e.cintre!==void 0){if(!ae[m.vetements[e.cintre].maillage]||!ei(e.cintre))continue;r+=Y.avance}d(B,V,[e.c[0],e.c[1],r],l,e.t),_.uniformMatrix4fv(t.modele,!1,B),n(2,36)}for(let r=0;r<S;r++)dr(r)&&(d(B,V,W,G,K),_.uniformMatrix4fv(t.modele,!1,B),e||(_.uniformMatrix3fv(x.tourne,!1,V),_.uniform4fv(x.cellules,tn[r].f),_.uniform1fv(x.planches,tn[r].p),_.uniform3fv(x.taille,m.boites[r].taille),_.uniform1f(x.eclat,w[r]),_.uniform1f(x.retrait,T[r])),n(0,36));_.disable(_.CULL_FACE);for(let r=0;r<st;r++){let i=m.vetements[r],a=ae[i.maillage];if(!a||!ei(r))continue;let o=m.maillages[i.maillage];se(i.maillage);let s=Math.cos(i.lacet/2),c=Math.sin(i.lacet/2),l=Math.cos(Y.angle/2),u=Math.sin(Y.angle/2),f=[i.echelle[0]*Y.taille,i.echelle[1]*Y.taille,i.echelle[2]*Y.taille];if(d(B,V,[i.pos[0],i.pos[1],i.pos[2]+Y.avance],[-c*u,c*l,s*u,s*l],f),_.uniformMatrix4fv(t.modele,!1,B),_.uniform3fv(t.centre,o.centre),_.uniform3fv(t.demi,o.demi),!e){for(let e=0;e<3;e++)V[e*3]/=f[e],V[e*3+1]/=f[e],V[e*3+2]/=f[e];_.uniformMatrix3fv(x.tourne,!1,V),_.uniform4fv(x.cellules,nn[r].f),_.uniform1fv(x.planches,nn[r].p),_.uniform1f(x.eclat,w[S+r]),_.uniform1f(x.retrait,T[S+r])}n(1,a.n,!0)}}function ri(e){if(!j){if(sn){let e=Math.max(1,Math.round(E*on)),t=Math.max(1,Math.round(D*on));(p.canvas.width!==e||p.canvas.height!==t)&&(p.canvas.width=e,p.canvas.height=t),sn=!1}ot&&(e||!P)&&(_.useProgram(y),_.bindFramebuffer(_.FRAMEBUFFER,it),_.viewport(0,0,i,i),_.clearColor(1,1,1,1),_.clear(_.COLOR_BUFFER_BIT|_.DEPTH_BUFFER_BIT),_.uniformMatrix4fv(re.lumiere,!1,ar),ni(!0),_.bindFramebuffer(_.FRAMEBUFFER,null),_.clearColor(0,0,0,0),P=!e),cr(),_.useProgram(v),_.viewport(0,0,p.canvas.width,p.canvas.height),_.clear(_.COLOR_BUFFER_BIT|_.DEPTH_BUFFER_BIT),_.activeTexture(_.TEXTURE1),_.bindTexture(_.TEXTURE_2D,rt),le.forEach((e,t)=>{_.activeTexture(_.TEXTURE0+e),_.bindTexture(_.TEXTURE_2D,ue[t])}),_.activeTexture(_.TEXTURE0),_.uniformMatrix4fv(x.vue,!1,z),_.uniformMatrix4fv(x.lumiere,!1,ar),_.uniform3fv(x.oeil,H),_.uniform2f(x.brume,L.dist+U.r*.5,L.dist+U.r*3),ni(!1),tr++}}function ii(e){let t=1-Math.exp(-e*6.5),n=lr(R.rayon)*R.zoom,r=0;for(let e=0;e<3;e++)r+=Math.abs(R.cible[e]-L.cible[e]),L.cible[e]+=(R.cible[e]-L.cible[e])*t;r+=Math.abs(n-L.dist)+Math.abs(R.lacet-L.lacet)+Math.abs(R.tangage-L.tangage),L.dist+=(n-L.dist)*t,L.lacet+=(R.lacet-L.lacet)*t,L.tangage+=(R.tangage-L.tangage)*t;let i=1-Math.exp(-e*9),a=0;for(let e=0;e<C;e++)r+=Math.abs(ct[e]-w[e])+Math.abs(lt[e]-T[e]),w[e]+=(ct[e]-w[e])*i,T[e]+=(lt[e]-T[e])*i,a+=T[e];return ut=C?a/C:0,r}function ai(e){if(k=0,!A)return;let t=h?1:Math.min(e-cn,50)/1e3;cn=e;let n=rr();n&&(O+=t);let r=ii(t);ri(n),!n&&r<.002&&e>er?A=!1:k=requestAnimationFrame(ai)}function X(e=500){er=Math.max(er,performance.now()+e),!A&&ln&&!document.hidden&&!j&&(A=!0,cn=performance.now(),k=requestAnimationFrame(ai))}function oi(){A=!1,k&&cancelAnimationFrame(k),k=0}let si=!1;function ci(){if(si)return;si=!0;let e=(matchMedia(`(max-width: 720px)`).matches?m.atlas.petit:m.atlas.grand).slice(0,le.length),t=0;if(e.forEach((n,r)=>{let i=new Image;i.decoding=`async`,i.onload=()=>{if(j)return;_.activeTexture(_.TEXTURE0),_.bindTexture(_.TEXTURE_2D,ue[r]),_.pixelStorei(_.UNPACK_FLIP_Y_WEBGL,0),_.texImage2D(_.TEXTURE_2D,0,_.RGBA,_.RGBA,_.UNSIGNED_BYTE,i),_.generateMipmap(_.TEXTURE_2D),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_MIN_FILTER,_.LINEAR_MIPMAP_LINEAR),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_MAG_FILTER,_.LINEAR);let n=_.getExtension(`EXT_texture_filter_anisotropic`);n&&_.texParameterf(_.TEXTURE_2D,n.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,_.getParameter(n.MAX_TEXTURE_MAX_ANISOTROPY_EXT))),++t<e.length||(_.useProgram(v),_.uniform1f(x.peau,1),dn=!0,X())},i.src=n}),m.sol){let e=new Image;e.decoding=`async`,e.onload=()=>{if(j)return;_.activeTexture(_.TEXTURE0),_.bindTexture(_.TEXTURE_2D,de),_.pixelStorei(_.UNPACK_FLIP_Y_WEBGL,0),_.texImage2D(_.TEXTURE_2D,0,_.RGBA,_.RGBA,_.UNSIGNED_BYTE,e),_.generateMipmap(_.TEXTURE_2D),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_MIN_FILTER,_.LINEAR_MIPMAP_LINEAR),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_MAG_FILTER,_.LINEAR),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_WRAP_S,_.REPEAT),_.texParameteri(_.TEXTURE_2D,_.TEXTURE_WRAP_T,_.REPEAT);let t=_.getExtension(`EXT_texture_filter_anisotropic`);t&&_.texParameterf(_.TEXTURE_2D,t.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,_.getParameter(t.MAX_TEXTURE_MAX_ANISOTROPY_EXT))),et=!0,X()},e.src=matchMedia(`(max-width: 720px)`).matches?m.sol.petit:m.sol.grand}let n=e=>fetch(e).then(t=>t.ok?t.arrayBuffer():Promise.reject(Error(e))),r=[n(m.chutes).then(e=>M=new Int16Array(e))];m.maillages.forEach((e,t)=>r.push(n(e.url).then(n=>{if(j)return;let r=_.createBuffer(),i=_.createBuffer();_.bindBuffer(_.ARRAY_BUFFER,r),_.bufferData(_.ARRAY_BUFFER,new Uint8Array(n,0,e.sommets*16),_.STATIC_DRAW),_.bindBuffer(_.ELEMENT_ARRAY_BUFFER,i),_.bufferData(_.ELEMENT_ARRAY_BUFFER,new Uint16Array(n,e.sommets*16,e.triangles*3),_.STATIC_DRAW),ae[t]={sommets:r,indices:i,n:e.triangles*3},oe=-2,P=!1,X()}))),Promise.all(r).catch(e=>console.warn(`[entrepot] une ressource manque, la scène reste partielle.`,e)).finally(()=>{N=!0,P=!1,X()})}function li(e,t){let n=Math.tan(F/2),r=(e/E*2-1)*n*(E/D),i=(1-t/D*2)*n,{s:a,u:o,f:s}=or,c=[0,1,2].map(e=>s[e]+a[e]*r+o[e]*i),l=null,u=1e9;for(let e=0;e<C;e++){if(!ti(e))continue;let t=dt[e],n=ee(t.q,[H[0]-t.c[0],H[1]-t.c[1],H[2]-t.c[2]]),r=ee(t.q,c),i=0,a=1e9;for(let e=0;e<3&&i<=a;e++){if(Math.abs(r[e])<1e-9){Math.abs(n[e])>t.h[e]&&(a=-1);continue}let o=(-t.h[e]-n[e])/r[e],s=(t.h[e]-n[e])/r[e];o>s&&([o,s]=[s,o]),i=Math.max(i,o),a=Math.min(a,s)}i<=a&&i<u&&(u=i,l=e)}return l}let Z=new Map,Q=!1,ui={x:0,y:0,lacet:0,tangage:0},di=0,ea=1,ta=e=>{let t=p.zone.getBoundingClientRect();return{x:e.clientX-t.left,y:e.clientY-t.top}},na=e=>n(e,.14,1.25),ra=[0,2].map(e=>[m.dalle.c[e]-m.dalle.t[e]/2,m.dalle.c[e]+m.dalle.t[e]/2]),$=[0,0,0],ia=(e,t)=>{let r=2*L.dist*Math.tan(F/2)/D,{s:i,f:a}=or,o=Math.hypot(a[0],a[2])||1;R.cible=[n($[0]-i[0]*e*r+a[0]/o*t*r,ra[0][0],ra[0][1]),$[1],n($[2]-i[2]*e*r+a[2]/o*t*r,ra[1][0],ra[1][1])]},aa=!1,oa={x:0,y:0};p.canvas.addEventListener(`contextmenu`,e=>e.preventDefault()),p.canvas.addEventListener(`pointerdown`,e=>{if(!(e.pointerType===`mouse`&&e.button>2)){if(Z.set(e.pointerId,{x:e.clientX,y:e.clientY}),Z.size===1)Q=!1,aa=e.pointerType===`mouse`&&(e.button!==0||e.shiftKey),ui={x:e.clientX,y:e.clientY,lacet:R.lacet,tangage:R.tangage},$=R.cible.slice();else if(Z.size===2){let[e,t]=[...Z.values()];di=Math.max(20,Math.hypot(e.x-t.x,e.y-t.y)),ea=R.zoom,oa={x:(e.x+t.x)/2,y:(e.y+t.y)/2},$=R.cible.slice(),Q=!0}}}),window.addEventListener(`pointermove`,e=>{let t=Z.get(e.pointerId);if(!t){if(e.pointerType===`mouse`&&e.target===p.canvas&&Z.size===0){let t=ta(e);g.survol(li(t.x,t.y),t.x,t.y)}return}if(t.x=e.clientX,t.y=e.clientY,Z.size===2){let[e,t]=[...Z.values()];R.zoom=na(ea*di/Math.max(20,Math.hypot(e.x-t.x,e.y-t.y))),ia((e.x+t.x)/2-oa.x,(e.y+t.y)/2-oa.y),X();return}let r=e.clientX-ui.x,i=e.clientY-ui.y;!Q&&Math.hypot(r,i)>6&&(Q=!0,p.zone.classList.add(`glisse`),g.survol(null,0,0)),Q&&aa?(ia(r,i),X()):Q&&(R.lacet=ui.lacet-r/E*3.2,e.pointerType===`mouse`&&(R.tangage=n(ui.tangage+i/D*1.6,.05,1.2)),X())},{passive:!0});let sa=e=>{if(!Z.has(e.pointerId))return;let t=Z.size===1;if(Z.delete(e.pointerId),p.zone.classList.remove(`glisse`),e.type===`pointerup`&&t&&!Q){let t=ta(e);g.choix(li(t.x,t.y))}};window.addEventListener(`pointerup`,sa),window.addEventListener(`pointercancel`,sa),p.canvas.addEventListener(`pointerleave`,()=>g.survol(null,0,0)),p.zone.addEventListener(`wheel`,e=>{e.ctrlKey&&(e.preventDefault(),R.zoom=na(R.zoom*Math.exp(e.deltaY*.01)),X())},{passive:!1});let ca=()=>{let e=p.zone.getBoundingClientRect();E=Math.max(1,e.width),D=Math.max(1,e.height),sn=!0};new ResizeObserver(()=>{ca(),R.tout&&(R.rayon=U.r*ua()),X(100)}).observe(p.zone),new IntersectionObserver(e=>{let t=e[e.length-1];ln=t.isIntersecting,t.intersectionRatio>=.3&&(un=!0),ln?X(200):oi()},{threshold:[0,.3]}).observe(p.zone);let la=new IntersectionObserver(e=>{e.some(e=>e.isIntersecting)&&(ci(),la.disconnect())},{rootMargin:`900px 0px`});la.observe(p.zone),document.addEventListener(`visibilitychange`,()=>document.hidden?oi():X(200)),p.canvas.addEventListener(`webglcontextlost`,e=>{e.preventDefault(),j=!0,oi(),p.zone.classList.add(`sans-scene`)});function ua(){let e=E/D;return .76+.2*Math.min(1,Math.max(0,(1.5-e)/.45))}let da=()=>{R.tout=!0,R.cible=U.c.slice(),R.cible[1]-=U.r*.2,R.rayon=U.r*ua(),R.lacet=I.lacet+Math.round((R.lacet-I.lacet)/(2*Math.PI))*2*Math.PI,R.tangage=I.tangage,R.zoom=1};return ca(),da(),L.cible=R.cible.slice(),L.dist=lr(R.rayon)*(h?1:1.1),ri(!1),P=!1,{survoler(e){ct.fill(0),e?.forEach(e=>ct[e]=1),X()},isoler(e){lt.fill(+!!e),e?.forEach(e=>lt[e]=0),X()},viser(e){if(!e||!e.length)da();else{let t=sr(e);R.tout=!1,R.cible=t.c,R.rayon=Math.max(.8,t.r*1.15);let n=e[0]<S?m.boites[e[0]]:m.vetements[e[0]-S],[r,i]=ir[n.zone]??[I.lacet,I.tangage];R.lacet=r+Math.round((R.lacet-r)/(2*Math.PI))*2*Math.PI,R.tangage=i,R.zoom=1}X()},zoom(e){R.zoom=na(R.zoom*e),X()},deplacer(e,t){$=R.cible.slice(),ia(e*E,t*D),X()},rejouer(){!h&&N&&(O=0,un=!0,P=!1,X(200))},ecran(e){let t=dt[e].c,n=z[3]*t[0]+z[7]*t[1]+z[11]*t[2]+z[15],r=(z[0]*t[0]+z[4]*t[1]+z[8]*t[2]+z[12])/n,i=(z[1]*t[0]+z[5]*t[1]+z[9]*t[2]+z[13])/n;return[(r*.5+.5)*E,(.5-i*.5)*D]},etat(){return{h:+O.toFixed(2),fin:+nr.toFixed(2),enMarche:A,visible:ln,vu:un,reduit:h,perdu:j,ressources:N,peau:dn,ombres:ot,ombreAJour:P,images:tr,boites:S,vetements:st,tissus:ae.filter(Boolean).length,arrivees:Array.from({length:C},(e,t)=>t).filter(ti).length,tampon:[p.canvas.width,p.canvas.height],zone:[Math.round(E),Math.round(D)],camera:{dist:+L.dist.toFixed(3),lacet:+L.lacet.toFixed(3),tangage:+L.tangage.toFixed(3),cible:L.cible.map(e=>+e.toFixed(3))},zoom:+R.zoom.toFixed(3)}}}}export{p as monterEntrepot};
